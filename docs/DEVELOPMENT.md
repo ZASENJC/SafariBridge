@@ -16,7 +16,7 @@
 | --- | --- |
 | `./scripts/test-mac.sh` | 在临时目录运行迁移、恢复、导入、方向和扩展逻辑用例 |
 | `./scripts/check.sh` | 脚本语法、Swift 类型检查、上述用例、12 万条访问与 2,500 条书签、云日志过滤 |
-| `./scripts/test-ui.sh` | 独立预览应用生成 8 种面板状态和授权卡片的深浅色快照，检查尺寸和拖动图标的鼠标命中 |
+| `./scripts/test-ui.sh` | 独立预览应用生成 11 种面板状态和授权卡片的深浅色快照，检查尺寸和拖动图标的鼠标命中 |
 | `./scripts/test-browser.sh` | 临时 Chrome 个人资料、真实扩展与本机通信程序、三种方向、暂停、重连及设置跳转 |
 | `./scripts/build-mac.sh` | 编译签名并验证 `.build/SafariBridge.app` |
 
@@ -24,7 +24,7 @@
 
 ### 手工验收
 
-用隔离账户和虚构网址测试实际系统弹窗。自动化测试用替身检查追加、重启、重复派发、权限、并发和方向限制，并在临时 Safari 文件中模拟原生导入结果。系统授权、原生粘贴和跨设备到达需另外确认。
+用隔离账户和虚构网址测试实际系统弹窗。自动化测试用替身检查追加、移动、改名、删除、重启、重复派发、权限、并发和方向限制，并在临时 Safari 文件中模拟原生导入结果。系统授权、原生粘贴和跨设备到达需另外确认。
 
 1. 从空状态走完引导，确认默认不替换旧访问。对不同的两份书签，应先出现选择提示。
 2. 在单向模式分别修改来源和目标。来源按方向传播，目标独立修改时应停止覆盖。重新开启一个方向后检查停用期间的访问未被补发。
@@ -50,7 +50,7 @@ launchctl print "gui/$(id -u)/local.stu.SafariBridge" | grep 'state ='
 
 ## 核实云端传播
 
-先在面板核对本机树和 Safari 缓存的[服务器版本标记](https://developer.apple.com/documentation/cloudkit/ckrecord/recordchangetag)。检查自动添加或原生导入时，提前开始观察，按 Control-C 可提前结束。
+先在面板核对本机树和 Safari 缓存的[服务器版本标记](https://developer.apple.com/documentation/cloudkit/ckrecord/recordchangetag)。检查自动同步或原生导入时，提前开始观察，按 Control-C 可提前结束。
 
 ```sh
 python3 scripts/cloud-observe.py --duration 300
@@ -59,5 +59,16 @@ python3 scripts/cloud-observe.py --duration 300
 1. 在已对齐的测试账户中开启辅助功能和 Safari 的 iCloud 同步。把一个唯一的 HTTPS 书签加到 Chrome 书签栏末尾。等待 Safari 自动关闭临时编辑窗口，无需确认导入。
 2. 核对 Safari 新增项的标题、网址、目录和顺序。确认完整树一致、扩展没有回写任务，新增记录出现本批的新服务器 ID、版本与时间戳。重启应用，确认没有重复项。
 3. 对照本次操作的 `changes.add`、`preparedTitleURLs.add`、`writesSucceeded`、`savedAll` 和 `pending`。在另一台设备独立检查到达情况。移除测试项后再核对两边及云同步结果。
+
+### 实测自动编辑
+
+用隔离的 Chrome 资料准备三枚唯一书签，记录原有数量。每完成一项操作都等待前一次核对结束，避免混淆日志。不要对日常书签执行删除试验。
+
+| 操作 | 核对重点 |
+| --- | --- |
+| 改名 | 同一网址、原位置、新标题。检查 `prepared.modify` 和实际写入结果。 |
+| 跨目录移动并移回两枚书签之间 | 先有目标副本，后移除原项。核对父级和顺序，检查新增及删除均成功。两次操作可能出现在同一同步周期。 |
+| 单项删除 | 仅测试项消失。核对 `changes.delete`、`writesSucceeded`、`writesFailed`、`savedAll` 及 `pending`。 |
+| 清理 | 逐项清理测试数据，检查两边目录完全一致且队列为空。 |
 
 工具只汇总书签同步时间、操作类型、数量和结果。也可传 `--start "YYYY-MM-DD HH:MM:SS"` 查询本机已有日志。只读拉取、准备写入或其他容器的成功事件无法证明这一批已上传。日志可能被系统清理，缺失时标为未验证。
