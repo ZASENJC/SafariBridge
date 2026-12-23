@@ -103,6 +103,7 @@ do {
     try checkVerification()
     try checkSync()
     try checkDirections()
+    try checkDiskImageInstall()
     try checkAutomation()
     try checkBookmarkChanges()
     if CommandLine.arguments.contains("--large") { try checkScale() }

@@ -565,7 +565,9 @@ final class Bridge: NSObject, NSApplicationDelegate, NSMenuDelegate {
             var changeError: String?
             do {
                 if !self.registered {
-                    let host = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/SafariBridgeHost")
+                    let contents = Bundle.main.bundleURL.appendingPathComponent("Contents")
+                    try prepareExtension(paths, from: contents.appendingPathComponent("Resources/Extension"))
+                    let host = contents.appendingPathComponent("MacOS/SafariBridgeHost")
                     try registerHost(paths, executable: host)
                     self.registered = true
                 }

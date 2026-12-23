@@ -30,3 +30,24 @@ func registerHost(_ paths: Paths, executable: URL) throws {
     }
     try save(manifest, url)
 }
+
+// A Finder install skips install-mac.sh. Keep the path that Chrome has loaded
+// stable and write the manifest last, after validating every bundled resource.
+func prepareExtension(_ paths: Paths, from source: URL) throws {
+    let names = ["bridge.js", "popup.html", "popup.css", "popup.js", "icon.png", "LICENSE", "manifest.json"]
+    let resources = try names.map { name -> (URL, Data) in
+        let data = try Data(contentsOf: source.appendingPathComponent(name))
+        guard !data.isEmpty else { throw Problem("Chrome 扩展资源不完整，请重新安装 SafariBridge") }
+        return (paths.ext.appendingPathComponent(name), data)
+    }
+    try privateDir(paths.ext)
+    var changes = [(URL, Data)]()
+    for (file, bytes) in resources {
+        if exists(file) {
+            try regular(file)
+            if try Data(contentsOf: file) == bytes { continue }
+        }
+        changes.append((file, bytes))
+    }
+    for (file, bytes) in changes { try writeData(bytes, to: file) }
+}
