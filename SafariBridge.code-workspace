@@ -1,0 +1,39 @@
+{
+  "folders": [{ "name": "SafariBridge", "path": "." }],
+  "settings": {
+    "files.exclude": { "**/.build": true },
+    "files.watcherExclude": { "**/.build/**": true },
+    "search.exclude": { "**/.build": true }
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "SafariBridge · 检查与测试",
+        "type": "process",
+        "command": "${workspaceFolder}/scripts/check.sh",
+        "group": { "kind": "test", "isDefault": true },
+        "problemMatcher": []
+      },
+      {
+        "label": "SafariBridge · 构建签名应用",
+        "type": "process",
+        "command": "${workspaceFolder}/scripts/build-mac.sh",
+        "group": { "kind": "build", "isDefault": true },
+        "problemMatcher": []
+      },
+      {
+        "label": "SafariBridge · 界面快照",
+        "type": "process",
+        "command": "${workspaceFolder}/scripts/test-ui.sh",
+        "problemMatcher": []
+      },
+      {
+        "label": "SafariBridge · 浏览器集成测试",
+        "type": "process",
+        "command": "${workspaceFolder}/scripts/test-browser.sh",
+        "problemMatcher": []
+      }
+    ]
+  }
+}

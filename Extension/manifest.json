@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "SafariBridge",
+  "description": "配合 SafariBridge 菜单栏应用，将 Safari 的书签变化和新增网页访问同步到本机 Chrome。",
+  "version": "1.3.0",
+  "icons": { "128": "icon.png" },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuySQR6VeoOqui4/JpQ88o/L6/pkfsi3LjMC9Bh9dPW+eTLw/vm3KKza2wwXFqOSO6Puuedq2xNEwBOKzn7ADCXoWMeuOR7fFZQFQisCUuSY/+kjJAvjzVDMKzkYdiG5miSpDTO/lcrO6XuKPzMQb7Hy9BNHducKOQmjh9tOm/RkLoqOHn6deYASdm/1ffQ9V8G9wTHv8GGQ6H42DgKkm2N8xQHhSJd+s/9y0Q6cXesNtoVLUoAomOW3IHRS+bIPnTQJoJWbZAcjy2eHhKdoyi09ShW1UpBl9GTBg/4HuBSbNWxXwxMlq1FSrlUIRvAo6GB5A+V9Efy4cT/SPD5C1hwIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "history",
+    "bookmarks",
+    "storage",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "bridge.js"
+  },
+  "action": {
+    "default_title": "SafariBridge · 等待本机连接",
+    "default_popup": "popup.html",
+    "default_icon": "icon.png"
+  }
+}

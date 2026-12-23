@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="popup.css">
+  <title>SafariBridge</title>
+</head>
+<body>
+  <header>
+    <img src="icon.png" alt="" width="26" height="26">
+    <strong>SafariBridge</strong>
+    <span id="state" role="status">连接中</span>
+  </header>
+  <section aria-label="同步概览">
+    <div class="flow">Chrome <span id="arrow" aria-label="同步方向">···</span> Safari</div>
+    <div class="counts"><div>书签 <b id="bookmarks">—</b></div><div>待发送 <b id="queued">—</b></div></div>
+  </section>
+  <button id="dashboard" disabled>打开同步面板</button>
+  <button id="account">Google 同步设置 <span aria-hidden="true">↗</span></button>
+  <script src="popup.js"></script>
+</body>
+</html>
