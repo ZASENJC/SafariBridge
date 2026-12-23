@@ -42,5 +42,6 @@ flowchart LR
 
 - [工作区](../SafariBridge.code-workspace) 提供构建、检查、界面快照和浏览器测试任务。
 - [应用配置](../Mac/Info.plist) 定义系统版本、包标识和应用版本。[构建脚本](../scripts/build-mac.sh) 生成[图标](../scripts/icon.swift)，编译、签名并校验应用和通信程序。
+- [通用版 DMG](../scripts/package-dmg.sh) 使用[安装背景](../scripts/dmg/background.swift)和[窗口布局](../scripts/dmg/settings.py)。拖装后首次启动由 [Integration.swift](../Mac/Integration.swift) 准备扩展，[安装用例](../Tests/InstallationTests.swift)核对资源和数据边界。
 - [安装脚本](../scripts/install-mac.sh) 安装到应用程序目录，更新登录启动项与扩展副本。[测试数据](../Tests/Fixtures.swift) 和构建目录均不进入安装包。
 - 运行数据独立于代码。其位置、敏感程度和恢复办法见[安全与隐私](../SECURITY.md)与[恢复与停用](GUIDE.md#恢复与停用)。

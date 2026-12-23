@@ -5,10 +5,35 @@
 ## 环境
 
 - Mac、Safari、Google Chrome、带 macOS SDK 的 Xcode 命令行工具。构建脚本使用本机架构，最低部署版本取自 [Info.plist](../Mac/Info.plist)。系统版本达标仍需通过浏览器数据结构检查。
-- 正式安装需要可用的 Apple Development 签名身份和对 `/Applications` 的写入权限。多个身份时用 `SIGN_IDENTITY` 指定。开发签名只用于本机构建，未做公开分发公证。
+- 本地源码安装默认使用 Apple Development 签名身份和对 `/Applications` 的写入权限。多个身份时用 `SIGN_IDENTITY` 指定。开发签名只用于本机构建，未做公开分发公证。
 - 测试需要 Node.js、npm 和 Python 3。本次验证使用 Swift 6.4.2、Node.js 26 和 Python 3.14。日常运行无需这些工具。
 
 在仓库根目录执行脚本，或打开 [SafariBridge.code-workspace](../SafariBridge.code-workspace) 运行对应任务。构建和测试均不会自动安装。
+
+## 从源码安装
+
+```sh
+git clone https://github.com/ZASENJC/SafariBridge.git
+cd SafariBridge
+./scripts/build-mac.sh
+./scripts/install-mac.sh
+```
+
+安装脚本会配置当前用户的登录启动项。仅使用 [DMG](GUIDE.md#安装与更新) 的用户无需执行这些命令。
+
+## 制作通用 DMG
+
+在具备 Intel 和 Apple 芯片编译目标的 macOS 上，从仓库根目录运行以下命令。
+
+```sh
+python3 -m venv .build/dmg-tools
+.build/dmg-tools/bin/python -m pip install dmgbuild==2.0.0
+PATH="$PWD/.build/dmg-tools/bin:$PATH" ./scripts/package-dmg.sh
+```
+
+[打包脚本](../scripts/package-dmg.sh) 在临时目录编译主程序和本机通信程序，合并两种架构，以临时签名生成通用版。只读取构建产物，不打包本机浏览器资料、签名身份或应用运行目录。镜像校验后重新挂载，核对签名、文件内容、架构与拖放目标。DMG 和同名 `.sha256` 文件输出到 `.build/release/`。
+
+公开包未使用 Developer ID，也未经 Apple 公证。[Apple 的 Developer ID 说明](https://developer.apple.com/help/account/certificates/create-developer-id-certificates)介绍了正式签名和公证要求。
 
 ## 验证顺序
 

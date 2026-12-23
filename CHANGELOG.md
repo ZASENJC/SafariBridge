@@ -2,7 +2,9 @@
 
 ## 1.5.0 · 2026-12-23
 
-macOS 应用 1.5（构建 7）。沿用 Chrome 扩展 1.3.0 和已授予的系统权限。
+[下载 macOS 通用版 DMG](https://github.com/ZASENJC/SafariBridge/releases/download/v1.5.0/SafariBridge-1.5-universal.dmg) · macOS 14 及以上 · Chrome 扩展 1.3.0
+
+- 2026-12-24 发布构建 8，支持 Apple 芯片和 Intel。拖装后自动准备 Chrome 扩展，沿用构建 7 的同步功能。此包未经 Apple 公证，[查看安装说明](docs/GUIDE.md#安装与更新)。
 
 - 增加[单枚网页书签的自动改名、移动和删除](docs/GUIDE.md#自动同步书签)。在 Chrome → Safari 和双向模式下生效。
 - 移动先创建副本，核对新位置和原项身份后再移除原项。遇到并发变动、冲突或无法唯一定位时停止操作。

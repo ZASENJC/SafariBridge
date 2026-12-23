@@ -7,6 +7,11 @@
   常驻菜单栏，支持单向和双向同步。
 </p>
 <p align="center">
+  <a href="https://github.com/ZASENJC/SafariBridge/releases/download/v1.5.0/SafariBridge-1.5-universal.dmg"><img src="docs/assets/download.svg" width="292" alt="下载 SafariBridge 1.5 通用版 DMG"></a>
+  <br>
+  <sub>macOS 14+ · Apple 芯片与 Intel · 未经 Apple 公证 · <a href="https://github.com/ZASENJC/SafariBridge/releases/tag/v1.5.0">版本说明与校验值</a></sub>
+</p>
+<p align="center">
   <a href="#开始使用">安装与设置</a> ·
   <a href="docs/GUIDE.md">使用指南</a> ·
   <a href="docs/GUIDE.md#云同步设置">跨设备同步</a> ·
@@ -34,18 +39,11 @@
 
 ## 开始使用
 
-从源码安装需要 macOS 14 或更高版本、Safari、Google Chrome、Xcode 命令行工具和 Apple Development 签名身份。[构建说明](docs/DEVELOPMENT.md)
+1. [下载 DMG](https://github.com/ZASENJC/SafariBridge/releases/download/v1.5.0/SafariBridge-1.5-universal.dmg)，双击打开，将 **SafariBridge** 拖入「应用程序」。
+2. 从「应用程序」打开 SafariBridge，选择同步方向，按引导开启「完全磁盘访问权限」。
+3. 自动更新 Safari 书签需开启辅助功能，写入 Chrome 需[连接扩展](docs/GUIDE.md#连接-chrome-扩展)。确认设置后点「开始同步」。
 
-```sh
-git clone https://github.com/ZASENJC/SafariBridge.git
-cd SafariBridge
-./scripts/build-mac.sh
-./scripts/install-mac.sh
-```
-
-1. 打开 SafariBridge，选择「到 Safari」「到 Chrome」或「双向」。
-2. 按引导开启「完全磁盘访问权限」。自动更新 Safari 书签需开启辅助功能，写入 Chrome 需[连接扩展](docs/GUIDE.md#连接-chrome-扩展)。
-3. 点「开始同步」。首次发现书签不一致时，先核对两边的数据，再选择保留哪一份。
+首次打开若提示无法验证开发者，请先[核对下载文件](https://github.com/ZASENJC/SafariBridge/releases/tag/v1.5.0)，确认可信后按 [Apple 指引](https://support.apple.com/zh-cn/102445)操作。也可[从源码构建](docs/DEVELOPMENT.md#从源码安装)。
 
 <details>
 <summary>图解 · 如何开启辅助功能</summary>

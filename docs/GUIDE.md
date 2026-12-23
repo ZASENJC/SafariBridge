@@ -2,6 +2,14 @@
 
 [首页](../README.md) · [首次设置](#首次设置) · [自动同步](#自动同步书签) · [连接扩展](#连接-chrome-扩展) · [导入书签](#safari-原生书签导入) · [核对数据](#核对数据) · [恢复与停用](#恢复与停用)
 
+## 安装与更新
+
+[下载 SafariBridge 1.5 通用版](https://github.com/ZASENJC/SafariBridge/releases/download/v1.5.0/SafariBridge-1.5-universal.dmg)，打开 DMG，将 SafariBridge 拖入「应用程序」。弹出磁盘映像，再从「应用程序」打开。需要 macOS 14 或更高版本、Safari 和 Google Chrome。
+
+- **首次打开**　此版本使用临时签名，未经 Apple 公证。请先在[发布页](https://github.com/ZASENJC/SafariBridge/releases/tag/v1.5.0)核对 SHA-256。若提示无法验证开发者，仅在确认来源可信、文件完整后，按照 [Apple 说明](https://support.apple.com/zh-cn/102445)在「系统设置 → 隐私与安全性」选择「仍要打开」。若提示恶意软件或文件损坏，请停止安装。
+- **更新**　等待同步结束，从菜单栏退出旧版，再拖入新版本替换。保留原数据目录。若签名改变，系统可能需要你重新授权。已加载的 Chrome 扩展可在扩展管理页重新加载。
+- **登录时打开**　拖装版首次启动会准备 Chrome 扩展。如需登录自启，可将 SafariBridge 添加到系统登录项。已通过源码安装脚本设置自启的用户无需重复添加。
+
 ## 首次设置
 
 安装后点菜单栏的双箭头。在已配置的 Mac 上，面板左下角的问号可以重新查看引导。
@@ -106,7 +114,7 @@
 运行目录为 `~/Library/Application Support/SafariBridge`。其中 `Original/` 保存首次备份，`Snapshots/` 保存后续批次的快照。两者都含私人数据，请勿上传。
 
 - **恢复 Safari**　先退出 Safari，在「设置与备份」选择「恢复首次同步前的 Safari」。应用会先备份当前状态，再恢复最初的 Safari 书签与历史并停用同步。Chrome 或云端已收到的变化需另行处理。
-- **停用服务**　在 Chrome 移除扩展，在菜单中退出 SafariBridge。如需同时取消登录启动，可执行以下命令。原有数据和备份继续保留。
+- **停用服务**　在 Chrome 移除扩展，在菜单中退出 SafariBridge。若在系统登录项中添加过应用，请将它移除。使用源码安装脚本的用户可执行以下命令取消登录启动。原有数据和备份继续保留。
 
 ```sh
 launchctl bootout "gui/$(id -u)/local.stu.SafariBridge"
