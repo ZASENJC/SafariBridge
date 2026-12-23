@@ -1,33 +1,40 @@
 <p align="center">
-  <img src="Extension/icon.png" width="80" alt="">
+  <img src="Extension/icon.png" width="72" alt="">
 </p>
 <h1 align="center">SafariBridge</h1>
-<p align="center">在 Safari 和 Chrome 之间同步书签与访问记录。</p>
 <p align="center">
+  在 Mac 上同步 Safari 与 Chrome 的书签和新增浏览记录。<br>
+  常驻菜单栏，支持单向和双向同步。
+</p>
+<p align="center">
+  <a href="#开始使用">安装与设置</a> ·
   <a href="docs/GUIDE.md">使用指南</a> ·
-  <a href="docs/GUIDE.md#云同步设置">云同步</a> ·
-  <a href="docs/MAP.md">项目地图</a> ·
+  <a href="docs/GUIDE.md#云同步设置">跨设备同步</a> ·
   <a href="CHANGELOG.md">更新记录</a>
 </p>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/active-dark.png">
-    <img src="docs/assets/active-light.png" width="440" alt="SafariBridge 菜单栏面板，包含方向选择、同步计数和云设置入口">
+    <img src="docs/assets/active-light.png" width="370" alt="菜单栏面板，选中双向同步，可切换为到 Chrome 或到 Safari">
+  </picture>
+  &nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/audit-dark.png">
+    <img src="docs/assets/audit-light.png" width="328" alt="数据核对示例，两边各有 320 枚书签和 12 个文件夹，另有 1 次未配对访问">
   </picture>
 </p>
+<p align="center"><sub>点菜单栏的双箭头选择同步方向，再点「核对数据」查看书签是否一致、还有多少次访问未配对。</sub></p>
 
-## 选择方向
+## 同步哪些内容
 
-| 方向 | 书签 | 新增访问 |
-| --- | --- | --- |
-| Chrome → Safari | 自动新增、改名、移动和删除普通网页书签 | 保留访问时间 |
-| Safari → Chrome | 由 Chrome 扩展更新 | 记录接收时间 |
-| 双向 | 跟随改动，两边都改过时由你选择 | 自动同步，过滤重复写入 |
+- **书签**　Chrome 的书签栏对应 Safari 的「个人收藏」。开启[辅助功能](docs/GUIDE.md#自动同步书签)后，Safari 可自动接收新书签，也能同步单枚书签的改名、移动和删除。冲突或复杂的批量改动会留待你确认。
+- **浏览记录**　默认保留两边已有的历史，只同步今后的访问。写入 Safari 时保留原访问时间，写入 Chrome 时记录接收时间。
+- **跨设备**　面板中的 iCloud 和 Google 按钮直达各自的同步设置。要在 iPhone 上看到书签，请在 Mac 和 iPhone 上使用同一 Apple 账户并开启 Safari 的 iCloud 同步。
 
 ## 开始使用
 
-在装有 Safari 和 Google Chrome 的 Mac 上从源码安装。需要 macOS 14 或更高版本、Xcode 命令行工具和 Apple Development 签名身份。[查看构建说明](docs/DEVELOPMENT.md)
+从源码安装需要 macOS 14 或更高版本、Safari、Google Chrome、Xcode 命令行工具和 Apple Development 签名身份。[构建说明](docs/DEVELOPMENT.md)
 
 ```sh
 git clone https://github.com/ZASENJC/SafariBridge.git
@@ -36,14 +43,24 @@ cd SafariBridge
 ./scripts/install-mac.sh
 ```
 
-1. 在菜单栏打开 SafariBridge，选择方向。
-2. 按引导授权完全磁盘访问。需要写入 Chrome 时，[连接扩展](docs/GUIDE.md#连接-chrome-扩展)。
-3. 点「开始同步」。默认保留两边原有历史，书签有差异时先选来源。完成后点「核对数据」。
+1. 打开 SafariBridge，选择「到 Safari」「到 Chrome」或「双向」。
+2. 按引导开启「完全磁盘访问权限」。自动更新 Safari 书签需开启辅助功能，写入 Chrome 需[连接扩展](docs/GUIDE.md#连接-chrome-扩展)。
+3. 点「开始同步」。首次发现书签不一致时，先核对两边的数据，再选择保留哪一份。
 
-[一次授权](docs/GUIDE.md#自动同步书签)后，Chrome 里单枚网页书签的改名、移动和删除可自动同步到 Safari。移动时先核对新位置，再移除原项。遇到重复网址、复杂的批量变更或冲突，应用会停下等待核对。
+<details>
+<summary>图解 · 如何开启辅助功能</summary>
 
-## 数据留在哪里
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/accessibility-dark.png">
+    <img src="docs/assets/accessibility-light.png" width="334" alt="授权引导，左侧的 SafariBridge 应用图标可以拖入系统设置的权限列表">
+  </picture>
+</p>
 
-同步在本机完成。iCloud 和 Google 按钮直达各自的同步设置。是否同步到其他设备，由你在对应账户中决定。SafariBridge 不读取密码，备份保存在本机。
+在引导中点「去开启」，进入系统设置的「设备控制和数据访问」或「辅助功能」。如果列表中没有 SafariBridge，先把引导左侧的应用图标拖进去。打开应用右侧的开关，按系统提示完成验证。
 
-[核对与恢复](docs/GUIDE.md#核对数据) · [安全与隐私](SECURITY.md) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE) · [致谢](NOTICE.md)
+</details>
+
+**隐私与备份**　SafariBridge 在本机处理数据，备份保存在 Mac 上，不读取或同步密码。开启浏览器的云同步后，书签删除也会同步到其他设备。
+
+[恢复备份](docs/GUIDE.md#恢复与停用) · [安全与隐私](SECURITY.md) · [项目地图](docs/MAP.md) · [参与开发](CONTRIBUTING.md) · [MIT 许可](LICENSE) · [致谢](NOTICE.md)
