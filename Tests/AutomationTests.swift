@@ -5,10 +5,10 @@ private final class TestWriter: BookmarkWriter {
     var attempted = 0
     var pasted = 0
     var before: (() throws -> Void)?
-    func append(_ change: BookmarkAppend, beforePaste: () throws -> Void) throws {
+    func perform(_ step: BookmarkStep, beforeWrite: () throws -> Void) throws {
         attempted += 1
         try before?()
-        try beforePaste()
+        try beforeWrite()
         pasted += 1
     }
 }

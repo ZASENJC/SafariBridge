@@ -152,7 +152,9 @@ final class Bridge: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if model.imported && last.mode.writesSafari && !busy && !exists(paths.paused)
             && last.phase != "restored"
         {
-            if exists(paths.nativePlan) {
+            if last.counts["automaticInFlight"] == 1 {
+                add("正在核对 Safari 书签…")
+            } else if exists(paths.nativePlan) {
                 if let a = last.counts["nativeLocal"], let b = last.counts["stagedBookmarks"] {
                     add("本机 Safari \(a) 个 · 待核对 Chrome \(b) 个")
                 }
@@ -206,10 +208,10 @@ final class Bridge: NSObject, NSApplicationDelegate, NSMenuDelegate {
         option("管理 Chrome 扩展…", #selector(manageExtension))
         advanced.addItem(.separator())
         if model.imported && last.mode.writesSafari {
-            option("自动添加 Safari 书签", #selector(toggleAutomatic))
+            option("自动同步 Safari 书签", #selector(toggleAutomatic))
             advanced.items.last?.state = !exists(paths.manualOnly) && model.accessibility ? .on : .off
         }
-        option("辅助功能 · 自动添加书签…", #selector(accessibilitySettings))
+        option("辅助功能 · 自动同步书签…", #selector(accessibilitySettings))
         option("完全磁盘访问权限…", #selector(privacy))
         option("查看本地数据与备份", #selector(folder))
         if exists(paths.backup) && !exists(paths.nativePlan) && !busy && last.phase != "restored" {

@@ -9,6 +9,16 @@ struct BookmarkAppend {
     let path: [Int]
     let offset: Int
     let additions: [Link]
+    static func ordinary(_ link: Link) -> Bool {
+        guard let str = link.url, !link.title.isEmpty, link.title.utf8.count <= 4096,
+            str.utf8.count <= 16384, link.children.isEmpty,
+            str.rangeOfCharacter(from: .controlCharacters) == nil,
+            link.title.rangeOfCharacter(from: .controlCharacters) == nil,
+            let u = URLComponents(string: str), ["http", "https"].contains(u.scheme?.lowercased()),
+            let host = u.host, !host.isEmpty, u.user == nil, u.password == nil
+        else { return false }
+        return true
+    }
     static func plan(from before: Tree, to after: Tree) -> Self? {
         guard before.mobile == after.mobile, (before.bar != after.bar) != (before.other != after.other) else {
             return nil
@@ -31,18 +41,7 @@ struct BookmarkAppend {
         }
         guard new.count > old.count, new.count - old.count <= 32, new.starts(with: old) else { return nil }
         let additions = Array(new.dropFirst(old.count))
-        guard
-            additions.allSatisfy({ link in
-                guard let str = link.url, !link.title.isEmpty, link.title.utf8.count <= 4096,
-                    str.utf8.count <= 16384, link.children.isEmpty,
-                    str.rangeOfCharacter(from: .controlCharacters) == nil,
-                    link.title.rangeOfCharacter(from: .controlCharacters) == nil,
-                    let u = URLComponents(string: str), ["http", "https"].contains(u.scheme?.lowercased()),
-                    let host = u.host, !host.isEmpty, u.user == nil, u.password == nil
-                else { return false }
-                return true
-            })
-        else { return nil }
+        guard additions.allSatisfy(ordinary) else { return nil }
         return Self(root: root, folders: folders, path: path, offset: old.count, additions: additions)
     }
 }
@@ -62,21 +61,38 @@ struct BookmarkDispatch: Codable {
     let offset: Int
     let count: Int
     let started: Int
+    var kind: BookmarkKind? = nil
+    var copyOnly: Bool? = nil
 
     func coverage(_ snap: Snapshot, previous: SafariDocument) throws -> Int? {
         guard snap.s == target, count > 0, count <= 32, offset >= 0 else { return nil }
+        // A removed local node has no CKRecord from which to verify its tombstone.
+        if kind == .delete { return 0 }
         var level = root == .bar ? snap.safari.bar : snap.safari.other
         for i in path {
             guard level.indices.contains(i) else { return nil }
             level = try childrenOf(level[i])
         }
-        guard level.count >= count, offset == level.count - count else { return nil }
+        guard level.count >= count, offset <= level.count - count else { return nil }
+        if kind == .rename {
+            var old = root == .bar ? previous.bar : previous.other
+            for i in path {
+                guard old.indices.contains(i) else { return nil }
+                old = try childrenOf(old[i])
+            }
+            guard old.indices.contains(offset), count == 1,
+                let (id, time, version) = RecordVerification.serverVersion(level[offset]),
+                let (before, _, oldVersion) = RecordVerification.serverVersion(old[offset]),
+                id == before, time >= started, version != oldVersion
+            else { return 0 }
+            return 1
+        }
         var seen = Set<String>()
         try ServerCoverage.walk(previous.bar + previous.other + previous.mobile) { item in
             if let id = ServerCoverage.serverID(item) { seen.insert(id) }
         }
         var confirmed = 0
-        for item in level.suffix(count) {
+        for item in level.dropFirst(offset).prefix(count) {
             if item["URLString"] != nil, let (id, epoch) = RecordVerification.serverDate(item),
                 epoch >= started, seen.insert(id).inserted
             {
@@ -89,48 +105,90 @@ struct BookmarkDispatch: Codable {
 
 protocol BookmarkWriter {
     var allowed: Bool { get }
-    func append(_ change: BookmarkAppend, beforePaste: () throws -> Void) throws
+    func perform(_ step: BookmarkStep, beforeWrite: () throws -> Void) throws
 }
 
 extension SyncEngine {
     func tryAutomatic(_ plan: NativePlan, _ snap: Snapshot, _ state: SyncState) throws -> String? {
         guard let writer = bookmarkWriter, plan.automatic == true, plan.reason == "chrome-change",
-            state.mode.writesSafari,
-            state.baseline == plan.original, snap.s == plan.original, snap.c == plan.target,
-            !exists(p.manualOnly), !exists(p.paused), !exists(p.out), !exists(p.restore),
-            let change = BookmarkAppend.plan(from: snap.tree, to: snap.chrome.tree)
+            state.mode.writesSafari, state.baseline == plan.original, snap.c == plan.target,
+            !exists(p.manualOnly), !exists(p.paused), !exists(p.out), !exists(p.restore)
         else { return nil }
-        let receipt = exists(p.automaticReceipt) ? try read(BookmarkDispatch.self, p.automaticReceipt) : nil
-        // After a crash or a lost UI response only inspect the result; never paste again.
-        if let receipt, receipt.batch == plan.batch {
-            if Date().timeIntervalSince1970 - Double(receipt.started) < 12 { return "正在核对 Safari 新增书签" }
+        let saved = exists(p.automaticReceipt) ? try read(BookmarkDispatch.self, p.automaticReceipt) : nil
+        let receipt = saved?.batch == plan.batch ? saved : nil
+        let finishing = receipt?.copyOnly == true && snap.s != plan.original
+        if let receipt, !finishing {
+            if Date().timeIntervalSince1970 - Double(receipt.started) < 12 { return "正在核对 Safari 书签" }
             return "尚未确认写入，请先核对 Safari"
         }
-        guard writer.allowed else { return nil }
+        guard finishing || snap.s == plan.original, writer.allowed else { return nil }
         if let issue = automationIssue, issue.batch == plan.batch { return issue.message }
+        let previous = try plan.before(p)
+        guard
+            let edit = BookmarkChange.plan(
+                from: try previous.tree, to: snap.chrome.tree,
+                allowEdits: plan.automaticEdits == true)
+        else { return nil }
+        let step: BookmarkStep
+        if finishing {
+            guard edit.kind == .move, receipt?.kind == .move, receipt?.target == plan.target,
+                let original = edit.cleanup, edit.intermediate == snap.tree
+            else { return "移动结果有变化，已保留原书签，请核对 Safari" }
+            step = .delete(original)
+        } else {
+            step = edit.first
+        }
+        func confirmIdentity(_ doc: SafariDocument) throws {
+            guard let source = edit.source else { return }
+            let location = finishing ? edit.cleanup : source
+            guard let old = try source.record(previous)?["WebBookmarkUUID"] as? String, !old.isEmpty,
+                let record = try location?.record(doc), record["WebBookmarkUUID"] as? String == old
+            else { throw Problem("原书签已改变，未执行操作") }
+            if finishing {
+                var ids = [String]()
+                try ServerCoverage.walk(doc.bar + doc.other) { item in
+                    if item["URLString"] as? String == source.item.url,
+                        let id = item["WebBookmarkUUID"] as? String, !id.isEmpty
+                    {
+                        ids.append(id)
+                    }
+                }
+                guard ids.count == 2, Set(ids).count == 2, ids.contains(old) else {
+                    throw Problem("新副本尚未核实，已保留原书签")
+                }
+            }
+        }
         do {
-            try writer.append(change) {
+            try confirmIdentity(snap.safari)
+            try writer.perform(step) {
                 let current = try read(SyncState.self, self.p.state)
                 let pending = try read(NativePlan.self, self.p.nativePlan)
+                let latest =
+                    exists(self.p.automaticReceipt)
+                    ? try read(BookmarkDispatch.self, self.p.automaticReceipt) : nil
                 guard current.mode == state.mode, current.profile == state.profile,
-                    current.baseline == plan.original,
-                    !exists(self.p.paused), !exists(self.p.manualOnly), !exists(self.p.restore),
-                    !exists(self.p.journal), !exists(self.p.out),
+                    current.baseline == plan.original, !exists(self.p.paused), !exists(self.p.manualOnly),
+                    !exists(self.p.restore), !exists(self.p.journal), !exists(self.p.out),
                     !exists(self.p.nativeCancel), !exists(self.p.nativeRefresh),
-                    pending.batch == plan.batch, pending.automatic == true
-                else { throw Problem("同步状态已改变，未执行粘贴") }
+                    pending.batch == plan.batch, pending.automatic == true,
+                    pending.automaticEdits == plan.automaticEdits,
+                    latest?.batch == saved?.batch, latest?.copyOnly == saved?.copyOnly
+                else { throw Problem("同步状态已改变，未执行操作") }
                 let fresh = try Snapshot(self.p, current)
-                guard fresh.s == plan.original, fresh.c == plan.target else { throw Problem("书签已改变，请重新核对") }
+                guard fresh.s == snap.s, fresh.c == plan.target else { throw Problem("书签已改变，请重新核对") }
+                try confirmIdentity(fresh.safari)
+                let dest = edit.destination
                 try save(
                     BookmarkDispatch(
-                        batch: plan.batch, target: plan.target, root: change.root, path: change.path,
-                        offset: change.offset, count: change.additions.count,
-                        started: Int(Date().timeIntervalSince1970)), self.p.automaticReceipt)
+                        batch: plan.batch, target: plan.target, root: dest.root, path: dest.path,
+                        offset: dest.offset, count: dest.additions.count,
+                        started: receipt?.started ?? Int(Date().timeIntervalSince1970),
+                        kind: edit.kind, copyOnly: edit.kind == .move && !finishing), self.p.automaticReceipt)
             }
             self.snap = nil
-            return "正在核对 Safari 新增书签"
+            return edit.kind == .move && !finishing ? "核对新位置后移除原书签" : "正在核对 Safari 书签"
         } catch {
-            let message = (error as? Problem)?.description ?? "未能自动添加，请检查 Safari"
+            let message = (error as? Problem)?.description ?? "未能自动更新，请检查 Safari"
             automationIssue = (plan.batch, message)
             return message
         }
@@ -164,7 +222,7 @@ extension SyncEngine {
             if verified == d.count && (lastCloud?.batch != d.batch || lastCloud?.verified != verified) {
                 try touch(p.verifyRequest)
             }
-            lastCloud = (d.batch, d.count, verified, d.started)
+            lastCloud = (d.batch, d.count, verified, d.started, d.kind ?? .add)
         }
     }
 }

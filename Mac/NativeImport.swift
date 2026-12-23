@@ -82,6 +82,7 @@ struct NativePlan: Codable {
     let layoutVersion: Int?
     // Older and explicitly requested imports stay manual across updates.
     var automatic: Bool? = nil
+    var automaticEdits: Bool? = nil
     func layout(_ target: Tree, before: Tree) throws -> NativeLayout {
         guard layoutVersion == nil || layoutVersion == 2 else {
             throw Problem("此导入文件由较新的 SafariBridge 生成，请先更新应用")
@@ -335,7 +336,7 @@ extension NativePlan {
         let plan = NativePlan(
             batch: id, target: snap.c, original: snap.s, beforeSHA: sha(snap.bytes),
             htmlSHA: sha(html), created: Int(Date().timeIntervalSince1970), reason: reason,
-            layoutVersion: 2, automatic: automatic)
+            layoutVersion: 2, automatic: automatic, automaticEdits: automatic)
         let folder = try plan.backup(p)
         try privateDir(folder)
         try writeData(snap.bytes, to: folder.appendingPathComponent("Bookmarks.plist"))
@@ -414,17 +415,18 @@ extension SyncEngine {
             try save(report, p.nativeReport)
             nativeCheck = report
         }
-        // Chrome can flush the next append before Safari finishes saving the
-        // previous paste. Checkpoint only the exact, already delivered tree.
-        let nextAppend =
+        // Chrome can flush the next change before Safari finishes saving the
+        // previous edit. Checkpoint only the exact, already delivered tree.
+        let nextChange =
             !report.sourceStable && report.treeEqual && plan.automatic == true
             && state.baseline == plan.original && plan.target != plan.original
             && (try? read(BookmarkDispatch.self, p.automaticReceipt))?.batch == plan.batch
-            && BookmarkAppend.plan(from: snap.tree, to: snap.chrome.tree) != nil
-        if !report.sourceStable && !nextAppend {
+            && BookmarkChange.plan(
+                from: snap.tree, to: snap.chrome.tree, allowEdits: plan.automaticEdits == true) != nil
+        if !report.sourceStable && !nextChange {
             return ("Chrome 已变更，请重新准备导入文件", "native")
         }
-        if !report.ready && !nextAppend {
+        if !report.ready && !nextChange {
             if let message = try tryAutomatic(plan, snap, state) { return (message, "native") }
             if let remaining = report.remainingTitles, remaining > 0 {
                 return ("还有 \(remaining) 个同名项目需恢复标题 · 已保护 Chrome", "native")
@@ -465,7 +467,7 @@ extension SyncEngine {
         try removeIfPresent(p.resolve)
         try NativePlan.clear(p)
         nativeCheck = nil
-        if nextAppend { return ("已核对上次新增，等待下一批书签", "pending") }
+        if nextChange { return ("已核对上次更改，等待下一批书签", "pending") }
         try touch(p.verifyRequest)
         return ("Safari 原生书签已通过本机核对", "imported")
     }

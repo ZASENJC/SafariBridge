@@ -104,6 +104,7 @@ do {
     try checkSync()
     try checkDirections()
     try checkAutomation()
+    try checkBookmarkChanges()
     if CommandLine.arguments.contains("--large") { try checkScale() }
     let ref = Tree(
         bar: [

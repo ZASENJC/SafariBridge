@@ -42,7 +42,7 @@ final class SyncEngine {
     var nativeCheck: NativeReport?
     var bookmarkWriter: BookmarkWriter?
     var automationIssue: (batch: String, message: String)?
-    var lastCloud: (batch: String, count: Int, verified: Int, started: Int)?
+    var lastCloud: (batch: String, count: Int, verified: Int, started: Int, kind: BookmarkKind)?
     var snap: Snapshot?
     private var archive: Archive?
     private var stamp = [SeenFiles]()
@@ -69,10 +69,14 @@ final class SyncEngine {
             r.counts["safariBookmarks"] = snap.tree.count
         }
         if phase == "native", let n = nativeCheck ?? (try? read(NativeReport.self, p.nativeReport)) {
-            if automationIssue?.batch == n.batch,
-                (try? read(BookmarkDispatch.self, p.automaticReceipt))?.batch != n.batch
-            {
+            let receipt = try? read(BookmarkDispatch.self, p.automaticReceipt)
+            let dispatched = receipt?.batch == n.batch
+            if automationIssue?.batch == n.batch && (!dispatched || receipt?.copyOnly == true) {
                 r.counts["automaticRetry"] = 1
+            } else if dispatched && n.sourceStable && automationIssue?.batch != n.batch,
+                let receipt, Date().timeIntervalSince1970 - Double(receipt.started) < 12
+            {
+                r.counts["automaticInFlight"] = 1
             }
             r.counts["nativeStale"] = n.sourceStable ? 0 : 1
             r.counts["stagedBookmarks"] = n.targetBookmarks
@@ -85,7 +89,8 @@ final class SyncEngine {
             if let place = n.additionLocation { r.fields["nativeAdditionLocation"] = [place] }
         }
         if let c = lastCloud {
-            r.counts["automaticAdded"] = c.count
+            r.fields["automaticKind"] = [c.kind.rawValue]
+            r.counts[c.kind == .add ? "automaticAdded" : "automaticChanged"] = c.count
             r.counts["automaticVerified"] = c.verified
             r.counts["automaticStarted"] = c.started
         }

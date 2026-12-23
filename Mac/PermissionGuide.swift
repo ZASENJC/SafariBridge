@@ -10,7 +10,7 @@ enum PermissionKind {
         if #available(macOS 27.0, *) { return "设备控制和数据访问" }
         return "辅助功能"
     }
-    var purpose: String { self == .accessibility ? "在 Safari 自动添加新书签" : "读取浏览器的书签与历史" }
+    var purpose: String { self == .accessibility ? "在 Safari 自动同步书签改动" : "读取浏览器的书签与历史" }
     var anchor: String { self == .accessibility ? "Privacy_Accessibility" : "Privacy_AllFiles" }
     var granted: Bool {
         if self == .accessibility { return AXIsProcessTrusted() }

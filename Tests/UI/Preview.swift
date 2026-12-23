@@ -45,7 +45,9 @@
             panel.close()
         }
         for (phase, mode, text) in [
-            ("active", SyncDirection.both, "双向同步"), ("paused", .toChrome, "同步已暂停"),
+            ("active", SyncDirection.both, "双向同步"),
+            ("delete", .both, "双向同步"), ("rename", .both, "双向同步"), ("move", .both, "双向同步"),
+            ("paused", .toChrome, "同步已暂停"),
             ("setup", .both, "连接浏览器"), ("audit", .both, "核对数据"), ("conflict", .both, "书签有冲突或大量删除，等待选择"),
             ("native", .toSafari, "Chrome 新增 1 个书签 · 等待 Safari 原生导入"),
             ("forward", .both, "等待 Chrome 扩展"), ("error", .toChrome, "请允许 SafariBridge 完全访问磁盘，然后重新打开应用"),
@@ -62,6 +64,12 @@
                     "bookmarks": 320, "newChromeVisits": 48, "newSafariVisits": 8,
                     "queued": 0, "lastSync": Int(Date().timeIntervalSince1970),
                 ]
+                if ["rename", "delete", "move"].contains(phase) {
+                    status.phase = "active"
+                    status.fields["automaticKind"] = [phase]
+                    status.counts["automaticChanged"] = 1
+                    status.counts["automaticVerified"] = phase == "delete" ? 0 : 1
+                }
                 model.status = status
                 var verification = Verification()
                 verification.safariBookmarks = 320

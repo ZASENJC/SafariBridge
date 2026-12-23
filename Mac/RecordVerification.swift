@@ -22,6 +22,11 @@ struct RecordVerification: Codable {
     }
 
     static func serverDate(_ item: Plist) -> (String, Int)? {
+        guard let (id, date, _) = serverVersion(item) else { return nil }
+        return (id, date)
+    }
+
+    static func serverVersion(_ item: Plist) -> (String, Int, String)? {
         guard let id = ServerCoverage.serverID(item),
             let data = ServerCoverage.syncData(item), data.count <= 1_048_576,
             let archive = plist(data), archive["$archiver"] as? String == "NSKeyedArchiver",
@@ -39,11 +44,11 @@ struct RecordVerification: Codable {
             decoder.decodingFailurePolicy = .setErrorAndReturn
             defer { decoder.finishDecoding() }
             guard let record = CKRecord(coder: decoder), decoder.error == nil,
-                record.recordID.recordName == id, record.recordChangeTag?.isEmpty == false,
+                record.recordID.recordName == id, let version = record.recordChangeTag, !version.isEmpty,
                 let date = record.modificationDate?.timeIntervalSince1970,
                 let epoch = Int(exactly: date.rounded(.down)), epoch > 0
             else { continue }
-            return (id, epoch)
+            return (id, epoch, version)
         }
         return nil
     }

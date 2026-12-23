@@ -157,7 +157,7 @@ private struct FlowCard: View {
         }.buttonStyle(.plain)
             .accessibilityLabel(value.title).accessibilityAddTraits(selected ? [.isSelected] : [])
             .accessibilityIdentifier("mode." + value.rawValue)
-            .help(value.title + (value.writesSafari ? " · 新增书签可自动添加，其他改动需确认" : " · 需要 Chrome 扩展"))
+            .help(value.title + (value.writesSafari ? " · 可自动同步网页书签的新增、改名、移动和删除" : " · 需要 Chrome 扩展"))
     }
     var body: some View {
         VStack(spacing: 17) {
@@ -363,9 +363,13 @@ struct Dashboard: View {
         } else if r.phase == "native" {
             let stale = r.counts["nativeStale"] == 1
             let rename = (r.counts["nativeTitlesLeft"] ?? 0) > 0
-            notice("square.and.arrow.down", r.message, accent) {
-                if !stale && !rename && r.counts["automaticRetry"] == 1 { taskButton("重试", .retry) }
-                taskButton(stale ? "重新准备" : (rename ? "核对标题" : "导入指引"), stale ? .rebuild : .native)
+            if r.counts["automaticInFlight"] == 1 {
+                notice("arrow.triangle.2.circlepath", r.message, accent) { ProgressView().controlSize(.small) }
+            } else {
+                notice("square.and.arrow.down", r.message, accent) {
+                    if !stale && !rename && r.counts["automaticRetry"] == 1 { taskButton("重试", .retry) }
+                    taskButton(stale ? "重新准备" : (rename ? "核对标题" : "导入指引"), stale ? .rebuild : .native)
+                }
             }
         } else if r.phase == "conflict" {
             notice("arrow.triangle.branch", r.message) {
@@ -396,15 +400,23 @@ struct Dashboard: View {
             HStack(spacing: 6) {
                 Text("云同步设置").font(.system(size: 13, weight: .semibold))
                 Spacer()
-                if let n = r.counts["automaticAdded"], let verified = r.counts["automaticVerified"], n > 0 {
+                if r.fields["automaticKind"]?.first == "delete" {
+                    Label("删除 · 本机已核对", systemImage: "checkmark.circle")
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                        .help("已核对两边目录。删除后本机没有可供核实的服务器版本。")
+                } else if let n = r.counts["automaticAdded"] ?? r.counts["automaticChanged"],
+                    let verified = r.counts["automaticVerified"], n > 0
+                {
+                    let kind = r.fields["automaticKind"]?.first
+                    let label = kind == "move" ? "移动目标" : (kind == "rename" ? "改名" : "新增书签")
                     Label(
-                        verified == n ? "新增书签 · iCloud 已核实 \(verified)/\(n)" : "新增书签 · 待核实 \(verified)/\(n)",
+                        label + (verified == n ? " · iCloud 已核实 \(verified)/\(n)" : " · 待核实 \(verified)/\(n)"),
                         systemImage: verified == n ? "checkmark.icloud" : "icloud"
                     )
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(
                         verified == n ? Color.green : Color.secondary
                     )
-                    .help("按本次新增书签的服务器版本与修改时间核实，不代表其他设备已收到")
+                    .help(kind == "move" ? "仅核实目标位置的服务器版本，不含原位置删除" : "按本次书签的服务器版本与修改时间核实，不代表其他设备已收到")
                 } else if let audit = model.verification, let records = audit.safariServerRecords {
                     let date = Date(timeIntervalSince1970: Double(audit.checkedAt))
                     Text("上次核对  ·  iCloud \(records.bookmarks)/\(audit.safariBookmarks)")
@@ -423,7 +435,7 @@ struct Dashboard: View {
         HStack(spacing: 8) {
             tool("questionmark", "设置引导", .guide)
             tool("folder", "数据与备份", .backups)
-            if r.mode.writesSafari { tool("accessibility", "辅助功能 · 自动添加新书签", .permission) }
+            if r.mode.writesSafari { tool("accessibility", "辅助功能 · 自动同步书签", .permission) }
             Spacer(minLength: 0)
             if model.working {
                 ProgressView().controlSize(.small)
@@ -457,7 +469,7 @@ struct Dashboard: View {
             if !model.accessibility && r.mode.writesSafari && !paused && !stopped
                 && ["active", "imported", "native"].contains(r.phase)
             {
-                notice("accessibility", "自动添加 Safari 书签", accent) { taskButton("开启辅助功能", .permission) }
+                notice("accessibility", "自动同步 Safari 书签", accent) { taskButton("开启辅助功能", .permission) }
             }
             metrics
             cloud.padding(.top, 1)
@@ -656,7 +668,7 @@ struct Dashboard: View {
                 Label("书签", systemImage: "bookmark.fill")
                 Label("新增访问", systemImage: "clock.fill")
             }.font(.system(size: 13, weight: .semibold)).foregroundStyle(accent)
-            Text(draft.writesSafari ? "开启辅助功能，自动添加新书签" : "Chrome 扩展会接收 Safari 的更改")
+            Text(draft.writesSafari ? "开启辅助功能，自动同步新增、改名、移动和删除" : "Chrome 扩展会接收 Safari 的更改")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
         } else if step == 1 {
             VStack(spacing: 0) {
@@ -682,7 +694,7 @@ struct Dashboard: View {
                     Divider().padding(.horizontal, 14)
                     requirement(
                         PermissionKind.accessibility.title,
-                        model.accessibility ? "可自动添加新书签" : "自动添加新书签 · 可稍后设置", "accessibility",
+                        model.accessibility ? "可自动同步书签" : "自动同步书签 · 可稍后设置", "accessibility",
                         model.accessibility, "去开启", .permission)
                 }
                 if draft.writesChrome {
