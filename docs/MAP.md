@@ -9,7 +9,9 @@ flowchart LR
     C[Chrome] -->|只读书签与历史| B[SafariBridge]
     S[Safari] -->|只读书签与历史| B
     B -->|新增访问| S
-    B -->|书签 HTML| I[用户确认导入]
+    B -->|同一目录末尾新增| X[辅助功能操作书签编辑器]
+    X --> S
+    B -->|其他书签改动| I[用户确认 HTML 导入]
     I --> S
     B <-->|本机文件与回执| H[Native Host]
     H <-->|标准输入输出| E[Chrome 扩展]
@@ -26,6 +28,7 @@ flowchart LR
 | 要调整的内容 | 实现入口 | 验证入口 |
 | --- | --- | --- |
 | 菜单、状态、原生设置跳转 | [main.swift](../Mac/main.swift) · [Dashboard.swift](../Mac/Dashboard.swift) | [UI 预览](../Tests/UI/Preview.swift) |
+| 拖动授权、自动添加、上传进度 | [PermissionGuide.swift](../Mac/PermissionGuide.swift) · [AutomaticBookmarks.swift](../Mac/AutomaticBookmarks.swift) · [SafariWriter.swift](../Mac/SafariWriter.swift) | [追加测试](../Tests/AutomationTests.swift) · [系统实测](DEVELOPMENT.md#核实云端传播) |
 | 首次引导、方向切换和历史起点 | [Setup.swift](../Mac/Setup.swift) · [Sync.swift](../Mac/Sync.swift) | [方向测试](../Tests/DirectionTests.swift) |
 | 首次备份、恢复与中断续作 | [Migration.swift](../Mac/Migration.swift) · [Support.swift](../Mac/Support.swift) | [迁移用例](../Tests/main.swift) |
 | 书签树、层级、同名项、原生导入 | [Bookmarks.swift](../Mac/Bookmarks.swift) · [NativeLayout.swift](../Mac/NativeLayout.swift) · [NativeImport.swift](../Mac/NativeImport.swift) | [导入测试](../Tests/NativeTests.swift) |
