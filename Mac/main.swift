@@ -22,6 +22,7 @@ final class Bridge: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem!
     private let model = DashboardModel()
     private var window: NSWindow?
+    private let permissions = PermissionGuide()
     private var firstReport = true
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         dashboard()
@@ -74,6 +75,9 @@ final class Bridge: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 NSApp.terminate(nil)
                 return
             }
+        #endif
+        #if !ISOLATED_UI
+            engine.bookmarkWriter = SafariWriter()
         #endif
         model.verification = try? read(Verification.self, paths.comparison)
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -201,6 +205,11 @@ final class Bridge: NSObject, NSApplicationDelegate, NSMenuDelegate {
         option("Google 同步设置…", #selector(openGoogle))
         option("管理 Chrome 扩展…", #selector(manageExtension))
         advanced.addItem(.separator())
+        if model.imported && last.mode.writesSafari {
+            option("自动添加 Safari 书签", #selector(toggleAutomatic))
+            advanced.items.last?.state = !exists(paths.manualOnly) && model.accessibility ? .on : .off
+        }
+        option("辅助功能 · 自动添加书签…", #selector(accessibilitySettings))
         option("完全磁盘访问权限…", #selector(privacy))
         option("查看本地数据与备份", #selector(folder))
         if exists(paths.backup) && !exists(paths.nativePlan) && !busy && last.phase != "restored" {
@@ -223,6 +232,7 @@ final class Bridge: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func perform(_ event: DashboardAction) {
         model.actionError = nil
         switch event {
+        case .permission: accessibilitySettings()
         case .privacy: privacy()
         case .connect: showExtension()
         case .retry: refresh()
@@ -383,7 +393,7 @@ final class Bridge: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch { fail(error) }
     }
     @objc func showNative() {
-        guard exists(paths.nativePlan) else { return }
+        guard !busy, exists(paths.nativePlan) else { return }
         let report: NativeReport
         do {
             let plan = try read(NativePlan.self, paths.nativePlan)
@@ -422,13 +432,33 @@ final class Bridge: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         if alert("用 Safari 导入一次", guide, "在访达中显示") {
-            NSWorkspace.shared.activateFileViewerSelecting([paths.nativeHTML])
+            do {
+                var plan = try read(NativePlan.self, paths.nativePlan)
+                guard plan.batch == report.batch else { throw Problem("批次已更改，请重新核对") }
+                if plan.automatic == true {
+                    plan.automatic = false
+                    try save(plan, paths.nativePlan)
+                }
+                NSWorkspace.shared.activateFileViewerSelecting([paths.nativeHTML])
+            } catch { fail(error) }
         }
     }
-    @objc func privacy() {
-        NSWorkspace.shared.open(
-            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+    @objc func toggleAutomatic() {
+        guard model.accessibility else {
+            accessibilitySettings()
+            return
+        }
+        run(force: true) {
+            if exists(paths.manualOnly) {
+                try removeIfPresent(paths.manualOnly)
+            } else {
+                try touch(paths.manualOnly)
+            }
+            engine.automationIssue = nil
+        }
     }
+    @objc func privacy() { permissions.show(.disk) }
+    @objc func accessibilitySettings() { permissions.show(.accessibility) }
     @objc func showExtension() {
         let guide = NSAlert()
         guide.messageText = "在 Chrome 中加载 SafariBridge"
@@ -496,8 +526,18 @@ final class Bridge: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard model.imported else { return }
         run(force: true, revealReport: true)
     }
-    @objc func refresh() { run(force: true) }
+    @objc func refresh() {
+        if last.counts["automaticRetry"] == 1 {
+            run(force: true) { engine.automationIssue = nil }
+        } else {
+            run(force: true)
+        }
+    }
     func run(force: Bool = false, revealReport: Bool = false, change: (() throws -> Void)? = nil) {
+        #if !ISOLATED_UI
+            let trusted = AXIsProcessTrusted()
+            if model.accessibility != trusted { model.accessibility = trusted }
+        #endif
         if exists(paths.showDashboard) {
             let requested = fresh(paths.showDashboard, 8)
             try? removeIfPresent(paths.showDashboard)

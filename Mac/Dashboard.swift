@@ -4,7 +4,7 @@ import SwiftUI
 // Use the property wrapper so the standalone Command Line Tools need no Xcode macro plug-in.
 private typealias ViewState<Value> = SwiftUI.State<Value>
 enum DashboardAction {
-    case privacy, connect, retry, native, rebuild, backups, verify, pause
+    case permission, privacy, connect, retry, native, rebuild, backups, verify, pause
     case iCloud, google, guide, dismissGuide, reportFile, dismissAudit
     case profile(String)
     case direction(SyncDirection)
@@ -15,6 +15,7 @@ enum DashboardAction {
 final class DashboardModel: ObservableObject {
     @Published var status = Report(message: "正在连接…")
     @Published var imported = false
+    @Published var accessibility = false
     @Published var working = false
     @Published var verification: Verification?
     @Published var guide = false
@@ -156,7 +157,7 @@ private struct FlowCard: View {
         }.buttonStyle(.plain)
             .accessibilityLabel(value.title).accessibilityAddTraits(selected ? [.isSelected] : [])
             .accessibilityIdentifier("mode." + value.rawValue)
-            .help(value.title + (value.writesSafari ? " · 导入到 Safari 的书签需要确认" : " · 需要 Chrome 扩展"))
+            .help(value.title + (value.writesSafari ? " · 新增书签可自动添加，其他改动需确认" : " · 需要 Chrome 扩展"))
     }
     var body: some View {
         VStack(spacing: 17) {
@@ -363,6 +364,7 @@ struct Dashboard: View {
             let stale = r.counts["nativeStale"] == 1
             let rename = (r.counts["nativeTitlesLeft"] ?? 0) > 0
             notice("square.and.arrow.down", r.message, accent) {
+                if !stale && !rename && r.counts["automaticRetry"] == 1 { taskButton("重试", .retry) }
                 taskButton(stale ? "重新准备" : (rename ? "核对标题" : "导入指引"), stale ? .rebuild : .native)
             }
         } else if r.phase == "conflict" {
@@ -394,7 +396,16 @@ struct Dashboard: View {
             HStack(spacing: 6) {
                 Text("云同步设置").font(.system(size: 13, weight: .semibold))
                 Spacer()
-                if let audit = model.verification, let records = audit.safariServerRecords {
+                if let n = r.counts["automaticAdded"], let verified = r.counts["automaticVerified"], n > 0 {
+                    Label(
+                        verified == n ? "新增书签 · iCloud 已核实 \(verified)/\(n)" : "新增书签 · 待核实 \(verified)/\(n)",
+                        systemImage: verified == n ? "checkmark.icloud" : "icloud"
+                    )
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(
+                        verified == n ? Color.green : Color.secondary
+                    )
+                    .help("按本次新增书签的服务器版本与修改时间核实，不代表其他设备已收到")
+                } else if let audit = model.verification, let records = audit.safariServerRecords {
                     let date = Date(timeIntervalSince1970: Double(audit.checkedAt))
                     Text("上次核对  ·  iCloud \(records.bookmarks)/\(audit.safariBookmarks)")
                         .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
@@ -412,6 +423,7 @@ struct Dashboard: View {
         HStack(spacing: 8) {
             tool("questionmark", "设置引导", .guide)
             tool("folder", "数据与备份", .backups)
+            if r.mode.writesSafari { tool("accessibility", "辅助功能 · 自动添加新书签", .permission) }
             Spacer(minLength: 0)
             if model.working {
                 ProgressView().controlSize(.small)
@@ -442,6 +454,11 @@ struct Dashboard: View {
                 action(.direction($0))
             }.disabled(model.working || r.phase == "error")
             attention
+            if !model.accessibility && r.mode.writesSafari && !paused && !stopped
+                && ["active", "imported", "native"].contains(r.phase)
+            {
+                notice("accessibility", "自动添加 Safari 书签", accent) { taskButton("开启辅助功能", .permission) }
+            }
             metrics
             cloud.padding(.top, 1)
             Divider()
@@ -639,7 +656,7 @@ struct Dashboard: View {
                 Label("书签", systemImage: "bookmark.fill")
                 Label("新增访问", systemImage: "clock.fill")
             }.font(.system(size: 13, weight: .semibold)).foregroundStyle(accent)
-            Text(draft.writesSafari ? "导入到 Safari 的书签需要你确认" : "Chrome 扩展会接收 Safari 的更改")
+            Text(draft.writesSafari ? "开启辅助功能，自动添加新书签" : "Chrome 扩展会接收 Safari 的更改")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
         } else if step == 1 {
             VStack(spacing: 0) {
@@ -661,6 +678,13 @@ struct Dashboard: View {
                     "完全磁盘访问权限",
                     setupReady ? "可读取两边的书签和历史" : r.message,
                     "lock.shield", setupReady, "系统设置", .privacy)
+                if draft.writesSafari {
+                    Divider().padding(.horizontal, 14)
+                    requirement(
+                        PermissionKind.accessibility.title,
+                        model.accessibility ? "可自动添加新书签" : "自动添加新书签 · 可稍后设置", "accessibility",
+                        model.accessibility, "去开启", .permission)
+                }
                 if draft.writesChrome {
                     Divider().padding(.horizontal, 14)
                     requirement(

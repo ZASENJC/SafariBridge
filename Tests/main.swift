@@ -103,6 +103,7 @@ do {
     try checkVerification()
     try checkSync()
     try checkDirections()
+    try checkAutomation()
     if CommandLine.arguments.contains("--large") { try checkScale() }
     let ref = Tree(
         bar: [

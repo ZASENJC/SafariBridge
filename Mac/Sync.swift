@@ -40,6 +40,9 @@ final class SyncEngine {
     let p: Paths
     let migration: Migration
     var nativeCheck: NativeReport?
+    var bookmarkWriter: BookmarkWriter?
+    var automationIssue: (batch: String, message: String)?
+    var lastCloud: (batch: String, count: Int, verified: Int, started: Int)?
     var snap: Snapshot?
     private var archive: Archive?
     private var stamp = [SeenFiles]()
@@ -66,6 +69,11 @@ final class SyncEngine {
             r.counts["safariBookmarks"] = snap.tree.count
         }
         if phase == "native", let n = nativeCheck ?? (try? read(NativeReport.self, p.nativeReport)) {
+            if automationIssue?.batch == n.batch,
+                (try? read(BookmarkDispatch.self, p.automaticReceipt))?.batch != n.batch
+            {
+                r.counts["automaticRetry"] = 1
+            }
             r.counts["nativeStale"] = n.sourceStable ? 0 : 1
             r.counts["stagedBookmarks"] = n.targetBookmarks
             r.counts["nativeLocal"] = n.current.links
@@ -75,6 +83,11 @@ final class SyncEngine {
             r.counts["nativeTitlesLeft"] = n.remainingTitles ?? 0
             if let place = n.nextTitleLocation { r.fields["nativeTitleLocation"] = [place] }
             if let place = n.additionLocation { r.fields["nativeAdditionLocation"] = [place] }
+        }
+        if let c = lastCloud {
+            r.counts["automaticAdded"] = c.count
+            r.counts["automaticVerified"] = c.verified
+            r.counts["automaticStarted"] = c.started
         }
         if let a = archive {
             r.counts["replacedBookmarks"] = a.bookmarks
@@ -208,6 +221,7 @@ final class SyncEngine {
             historyStamp = more ? [] : hist
             if full { fullyChecked = Date() }
         }
+        do { try cloudStatus(snap, changed: changed) } catch { lastCloud = nil }
         let needsChrome = state.mode.writesChrome && !connected
         var message = needsChrome ? (hello == nil ? "等待 Chrome 扩展" : "Chrome 扩展与资料不匹配") : state.mode.title
         var phase = needsChrome ? (state.mode == .both ? "forward" : "pending") : "active"
@@ -288,9 +302,14 @@ final class SyncEngine {
             return (stale ? "检测到旧 Safari 书签回流，已拦截" : "书签有冲突或大量删除，等待选择", "conflict")
         }
         if useChrome {
-            try NativePlan.prepare(p, snap, reason: "chrome-change")
+            try NativePlan.prepare(
+                p, snap, reason: "chrome-change", automatic: override == nil && !exists(p.manualOnly))
             nativeCheck = nil
             try removeIfPresent(p.resolve)
+            if override == nil, let message = try tryAutomatic(read(NativePlan.self, p.nativePlan), snap, state)
+            {
+                return (message, "native")
+            }
             if try read(NativeReport.self, p.nativeReport).additionLocation != nil {
                 return ("Chrome 新增 1 个书签 · 等待 Safari 原生导入", "native")
             }

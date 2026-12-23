@@ -12,6 +12,38 @@
     func renderScreens() throws {
         let dir = URL(fileURLWithPath: ".build/screens")
         try privateDir(dir)
+        func findIcon(_ view: NSView) -> AppDragSource? {
+            if let source = view as? AppDragSource { return source }
+            for subview in view.subviews {
+                if let source = findIcon(subview) { return source }
+            }
+            return nil
+        }
+        for dark in [false, true] {
+            let card = NSHostingView(rootView: PermissionCard(kind: .accessibility, done: false, dismiss: {}))
+            let panel = NSWindow(
+                contentRect: NSRect(origin: .zero, size: card.fittingSize), styleMask: [.borderless],
+                backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            panel.contentView = card
+            card.layoutSubtreeIfNeeded()
+            panel.displayIfNeeded()
+            guard let icon = findIcon(card), icon.image != nil, !icon.mouseDownCanMoveWindow,
+                icon.bounds.width >= 60, icon.bounds.height >= 60,
+                let container = card.superview,
+                card.hitTest(icon.convert(NSPoint(x: icon.bounds.midX, y: icon.bounds.midY), to: container))
+                    === icon
+            else { throw Problem("permission icon is missing or covered") }
+            guard card.fittingSize.width <= 340, card.fittingSize.height <= 330,
+                let bitmap = card.bitmapImageRepForCachingDisplay(in: card.bounds)
+            else { throw Problem("permission card") }
+            card.cacheDisplay(in: card.bounds, to: bitmap)
+            let name = "accessibility-" + (dark ? "dark" : "light") + ".png"
+            try bitmap.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(name))
+            print("PASS", name, card.fittingSize)
+            panel.close()
+        }
         for (phase, mode, text) in [
             ("active", SyncDirection.both, "双向同步"), ("paused", .toChrome, "同步已暂停"),
             ("setup", .both, "连接浏览器"), ("audit", .both, "核对数据"), ("conflict", .both, "书签有冲突或大量删除，等待选择"),
@@ -21,6 +53,7 @@
             for dark in [false, true] {
                 let model = DashboardModel()
                 model.imported = phase != "setup"
+                model.accessibility = phase != "forward"
                 var status = Report(message: text, phase: phase)
                 status.direction = mode
                 status.extensionConnected = phase != "forward"
